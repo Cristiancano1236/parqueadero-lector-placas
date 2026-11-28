@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../config/db');
 const verifyToken = require('../middleware/auth');
 const { sanitizeIdParam } = require('../utils/sanitize');
+const { prepararPlaca, sqlClavePlaca } = require('../utils/placa');
 
 // Middleware para verificar si el vehículo pertenece a la empresa del usuario
 async function verificarPropiedadVehiculo(req, res, next) {
@@ -121,6 +122,11 @@ router.post('/', verifyToken, async (req, res) => {
     try {
         const { placa, id_tipo, color, modelo } = req.body;
 
+        const prep = prepararPlaca(placa);
+        if (!prep.ok) {
+            return res.status(400).json({ success: false, message: prep.message });
+        }
+
         if (!id_tipo) {
             return res.status(400).json({
                 success: false,
@@ -141,10 +147,12 @@ router.post('/', verifyToken, async (req, res) => {
             });
         }
 
-        // Verificar si la placa ya existe en la empresa
+        // Misma placa aunque se escriba con espacio o guion
         const [existente] = await pool.query(
-            'SELECT id_vehiculo FROM vehiculos WHERE placa = ? AND id_empresa = ?',
-            [placa, req.user.id_empresa]
+            `SELECT id_vehiculo FROM vehiculos
+             WHERE id_empresa = ? AND ${sqlClavePlaca('placa')} = ?
+             LIMIT 1`,
+            [req.user.id_empresa, prep.clave]
         );
 
         if (existente.length > 0) {
@@ -158,7 +166,7 @@ router.post('/', verifyToken, async (req, res) => {
         const [result] = await pool.query(
             `INSERT INTO vehiculos (id_empresa, placa, id_tipo, color, modelo)
              VALUES (?, ?, ?, ?, ?)`,
-            [req.user.id_empresa, placa, id_tipo, color, modelo]
+            [req.user.id_empresa, prep.placa, id_tipo, color, modelo]
         );
 
         res.status(201).json({
@@ -180,6 +188,11 @@ router.post('/', verifyToken, async (req, res) => {
 router.put('/:id', verifyToken, sanitizeIdParam('id'), verificarPropiedadVehiculo, async (req, res) => {
     try {
         const { placa, id_tipo, color, modelo } = req.body;
+
+        const prep = prepararPlaca(placa);
+        if (!prep.ok) {
+            return res.status(400).json({ success: false, message: prep.message });
+        }
 
         if (!id_tipo) {
             return res.status(400).json({
@@ -203,8 +216,10 @@ router.put('/:id', verifyToken, sanitizeIdParam('id'), verificarPropiedadVehicul
 
         // Verificar si la nueva placa ya existe (excluyendo el vehículo actual)
         const [existente] = await pool.query(
-            'SELECT id_vehiculo FROM vehiculos WHERE placa = ? AND id_empresa = ? AND id_vehiculo != ?',
-            [placa, req.user.id_empresa, req.params.id]
+            `SELECT id_vehiculo FROM vehiculos
+             WHERE id_empresa = ? AND ${sqlClavePlaca('placa')} = ? AND id_vehiculo != ?
+             LIMIT 1`,
+            [req.user.id_empresa, prep.clave, req.params.id]
         );
 
         if (existente.length > 0) {
@@ -219,7 +234,7 @@ router.put('/:id', verifyToken, sanitizeIdParam('id'), verificarPropiedadVehicul
             `UPDATE vehiculos 
              SET placa = ?, id_tipo = ?, color = ?, modelo = ?
              WHERE id_vehiculo = ? AND id_empresa = ?`,
-            [placa, id_tipo, color, modelo, req.params.id, req.user.id_empresa]
+            [prep.placa, id_tipo, color, modelo, req.params.id, req.user.id_empresa]
         );
 
         res.json({

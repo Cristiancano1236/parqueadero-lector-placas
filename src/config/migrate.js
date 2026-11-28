@@ -50,8 +50,27 @@ async function ensureGeminiColumns() {
     }
 }
 
+async function ensurePlacaVarchar20() {
+    try {
+        const [cols] = await pool.query(
+            `SELECT CHARACTER_MAXIMUM_LENGTH AS len
+             FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME = 'vehiculos'
+               AND COLUMN_NAME = 'placa'`
+        );
+        if (cols.length && Number(cols[0].len) < 20) {
+            await pool.query('ALTER TABLE vehiculos MODIFY placa VARCHAR(20) NOT NULL');
+            console.log('Migración: vehiculos.placa ampliada a VARCHAR(20)');
+        }
+    } catch (err) {
+        console.warn('Migración placa VARCHAR(20):', err.message);
+    }
+}
+
 async function runStartupMigrations() {
     await ensureGeminiColumns();
+    await ensurePlacaVarchar20();
 }
 
 module.exports = {

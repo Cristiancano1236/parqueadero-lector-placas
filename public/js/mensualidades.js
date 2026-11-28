@@ -302,7 +302,13 @@
     // Guardar (crear/editar)
     document.getElementById('btnGuardar').addEventListener('click', async () => {
         try {
+            const esArriendo = (document.getElementById('tipo_servicio').value || 'mensualidad') === 'arriendo';
             const payload = collectMensForm();
+            if (!esArriendo) {
+                const prep = validarPlacaInput(document.getElementById('placa').value);
+                if (!prep.ok) { toast(prep.message, 'danger'); return; }
+                payload.placa = prep.placa;
+            }
             const id = document.getElementById('id_mensualidad').value;
             const url = id ? `/api/mensualidades/${id}` : '/api/mensualidades';
             const method = id ? 'PUT' : 'POST';

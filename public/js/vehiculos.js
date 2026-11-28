@@ -146,9 +146,14 @@ async function cargarVehiculos() {
 // Función para guardar vehículo
 // Relacionado con: src/routes/vehiculos.js POST /api/vehiculos y PUT /api/vehiculos/:id
 async function guardarVehiculo() {
+    const prep = validarPlacaInput(document.getElementById('placa').value);
+    if (!prep.ok) {
+        alert(prep.message);
+        return;
+    }
     const vehiculoId = document.getElementById('vehiculoId').value;
     const vehiculo = {
-        placa: document.getElementById('placa').value,
+        placa: prep.placa,
         id_tipo: document.getElementById('tipo').value,
         color: document.getElementById('color').value,
         modelo: document.getElementById('modelo').value

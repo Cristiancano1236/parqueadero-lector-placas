@@ -256,7 +256,7 @@
         const placa = PlacaUtils.normalizarPlaca(placaRaw);
         const tipo = PlacaUtils.clasificarTipoPlaca(placa);
         if (!tipo) {
-            showMsg('warning', 'Placa inválida. Carro: ABC123 · Moto: ABC12D');
+            showMsg('warning', 'Placa inválida para el lector automático. Carro: ABC123 · Moto: ABC12D. Para una placa como CL 123456 usa Ingreso y salida y elige el tipo.');
             setStatus('warn', 'Placa inválida');
             beep(false);
             return;

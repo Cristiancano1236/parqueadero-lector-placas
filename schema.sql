@@ -99,7 +99,7 @@ CREATE TABLE capacidades_tipo (
 CREATE TABLE vehiculos (
     id_vehiculo INT AUTO_INCREMENT PRIMARY KEY,
     id_empresa INT NOT NULL,
-    placa VARCHAR(10) NOT NULL,
+    placa VARCHAR(20) NOT NULL,
     id_tipo INT NOT NULL,
     color VARCHAR(30) NOT NULL,
     modelo VARCHAR(50),

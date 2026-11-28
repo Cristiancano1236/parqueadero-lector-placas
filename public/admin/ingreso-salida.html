@@ -81,7 +81,7 @@
                             <form id="formIngreso" class="row g-3">
                                 <div class="col-md-5">
                                     <label class="form-label">Placa</label>
-                                    <input type="text" id="ingPlaca" class="form-control" placeholder="ABC123" required>
+                                    <input type="text" id="ingPlaca" class="form-control" placeholder="ABC123 o CL 123456" maxlength="20" required>
                                 </div>
                                 <div class="col-12 col-md-6 col-lg-5">
                                     <label class="form-label">Tipo</label>
@@ -114,7 +114,7 @@
                             <form id="formSalida" class="row g-3">
                                 <div class="col-md-5">
                                     <label class="form-label">Placa</label>
-                                    <input type="text" id="salPlaca" class="form-control" placeholder="ABC123" required>
+                                    <input type="text" id="salPlaca" class="form-control" placeholder="ABC123 o CL 123456" maxlength="20" required>
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label">Método de pago</label>
@@ -175,6 +175,7 @@
     <!-- Footer global (reutilizable). Relacionado con public/js/footer.js -->
     <script src="../js/footer.js"></script>
     <script src="../js/placa-utils.js"></script>
+    <script src="../js/placa.js"></script>
     <!-- Turnos (modal y gating) -->
     <script src="../js/turnos.js"></script>
     <script>
@@ -288,11 +289,17 @@
         }
         cargarTiposVehiculos();
 
-        // Preseleccionar tipo carro/moto según formato de placa
+        // Preseleccionar tipo carro/moto según formato de placa.
+        // No se quitan espacios: una placa de Costa Rica se escribe "CL 123456".
         document.getElementById('ingPlaca').addEventListener('input', (e) => {
-            const placa = PlacaUtils.normalizarPlaca(e.target.value);
-            e.target.value = placa;
-            const codigo = PlacaUtils.clasificarTipoPlaca(placa);
+            const el = e.target;
+            const start = el.selectionStart;
+            const upper = el.value.toUpperCase();
+            if (upper !== el.value) {
+                el.value = upper;
+                if (start != null) el.setSelectionRange(start, start);
+            }
+            const codigo = PlacaUtils.clasificarTipoPlaca(el.value);
             if (!codigo) return;
             const radios = document.querySelectorAll('#tiposContainer input[name="ingTipo"]');
             radios.forEach((radio) => {
@@ -312,7 +319,9 @@
         document.getElementById('formIngreso').addEventListener('submit', async (e)=>{
             e.preventDefault();
             await ensureEmpresaConfig();
-            const placa = document.getElementById('ingPlaca').value.trim().toUpperCase();
+            const prep = validarPlacaInput(document.getElementById('ingPlaca').value);
+            if (!prep.ok) { alert(prep.message); return; }
+            const placa = prep.placa;
             const id_tipo = (document.querySelector('input[name="ingTipo"]:checked')||{}).value || '';
             if (!id_tipo) {
                 alert('Por favor seleccione un tipo de vehículo');
@@ -333,7 +342,9 @@
         document.getElementById('formSalida').addEventListener('submit', async (e)=>{
             e.preventDefault();
             await ensureEmpresaConfig();
-            const placa = document.getElementById('salPlaca').value.trim().toUpperCase();
+            const prep = validarPlacaInput(document.getElementById('salPlaca').value);
+            if (!prep.ok) { alert(prep.message); return; }
+            const placa = prep.placa;
             const metodoPref = document.getElementById('salMetodo').value;
             
             // Primero calcular el total SIN finalizar el movimiento

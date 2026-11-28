@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
 const verifyToken = require('../middleware/auth');
+const { prepararPlaca, clavePlaca, sqlClavePlaca } = require('../utils/placa');
 
 router.use(verifyToken);
 
@@ -160,8 +161,12 @@ router.post('/', async (req, res) => {
         if (esArriendo && !referencia_espacio) {
             return res.status(400).json({ success: false, message: 'Para arriendos se requiere la referencia del espacio (ej: Local 101)' });
         }
-        if (!esArriendo && !placa) {
-            return res.status(400).json({ success: false, message: 'Para mensualidades se requiere la placa del vehículo' });
+        let prep = null;
+        if (!esArriendo) {
+            prep = prepararPlaca(placa);
+            if (!prep.ok) {
+                return res.status(400).json({ success: false, message: prep.message });
+            }
         }
 
         const conn = await pool.getConnection();
@@ -171,8 +176,11 @@ router.post('/', async (req, res) => {
             let idVehiculo = null;
             if (!esArriendo) {
                 const [veh] = await conn.query(
-                    'SELECT id_vehiculo FROM vehiculos WHERE placa = ? AND id_empresa = ?',
-                    [placa.toUpperCase(), idEmpresa]
+                    `SELECT id_vehiculo FROM vehiculos
+                     WHERE id_empresa = ? AND ${sqlClavePlaca('placa')} = ?
+                     ORDER BY (UPPER(placa) = ?) DESC, id_vehiculo DESC
+                     LIMIT 1`,
+                    [idEmpresa, prep.clave, prep.placa]
                 );
                 if (veh.length) {
                     idVehiculo = veh[0].id_vehiculo;
@@ -180,7 +188,7 @@ router.post('/', async (req, res) => {
                     if (!id_tipo) throw new Error('Tipo de vehículo requerido para crear el vehículo');
                     const [insVeh] = await conn.query(
                         `INSERT INTO vehiculos (id_empresa, placa, id_tipo, color, modelo) VALUES (?, ?, ?, '', '')`,
-                        [idEmpresa, placa.toUpperCase(), parseInt(id_tipo)]
+                        [idEmpresa, prep.placa, parseInt(id_tipo)]
                     );
                     idVehiculo = insVeh.insertId;
                 }
@@ -196,7 +204,7 @@ router.post('/', async (req, res) => {
                     conn.release();
                     return res.status(409).json({
                         success: false,
-                        message: `Ya existe una mensualidad activa o vencida para la placa ${placa.toUpperCase()}. Edita el registro existente o cancélalo primero.`
+                        message: `Ya existe una mensualidad activa o vencida para la placa ${prep.placa}. Edita el registro existente o cancélalo primero.`
                     });
                 }
             } else {
@@ -291,11 +299,18 @@ router.put('/:id', async (req, res) => {
 
             let idVehiculo = curr.id_vehiculo;
             if (!esArriendo && placa) {
-                const placaActual = (curr.placa_actual || '').toUpperCase();
-                if (placa.toUpperCase() !== placaActual) {
+                const prep = prepararPlaca(placa);
+                if (!prep.ok) {
+                    await conn.rollback();
+                    return res.status(400).json({ success: false, message: prep.message });
+                }
+                if (prep.clave !== clavePlaca(curr.placa_actual)) {
                     const [vehExist] = await conn.query(
-                        `SELECT id_vehiculo FROM vehiculos WHERE placa = ? AND id_empresa = ?`,
-                        [placa.toUpperCase(), idEmpresa]
+                        `SELECT id_vehiculo FROM vehiculos
+                         WHERE id_empresa = ? AND ${sqlClavePlaca('placa')} = ?
+                         ORDER BY (UPPER(placa) = ?) DESC, id_vehiculo DESC
+                         LIMIT 1`,
+                        [idEmpresa, prep.clave, prep.placa]
                     );
                     if (vehExist.length) {
                         idVehiculo = vehExist[0].id_vehiculo;
@@ -303,7 +318,7 @@ router.put('/:id', async (req, res) => {
                         if (!id_tipo) throw new Error('Tipo de vehículo requerido para crear el vehículo con la nueva placa');
                         const [insVeh] = await conn.query(
                             `INSERT INTO vehiculos (id_empresa, placa, id_tipo, color, modelo) VALUES (?, ?, ?, '', '')`,
-                            [idEmpresa, placa.toUpperCase(), parseInt(id_tipo)]
+                            [idEmpresa, prep.placa, parseInt(id_tipo)]
                         );
                         idVehiculo = insVeh.insertId;
                     }
