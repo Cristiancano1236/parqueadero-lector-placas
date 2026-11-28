@@ -50,6 +50,19 @@ async function ensureGeminiColumns() {
     }
 }
 
+async function ensureReglamentoColumn() {
+    try {
+        await pool.query(
+            'ALTER TABLE configuracion_empresa ADD COLUMN reglamento TEXT NULL'
+        );
+        console.log('Migración: columna reglamento agregada');
+    } catch (err) {
+        if (err && err.code !== 'ER_DUP_FIELDNAME') {
+            console.warn('Migración reglamento:', err.message);
+        }
+    }
+}
+
 async function ensurePlacaVarchar20() {
     try {
         const [cols] = await pool.query(
@@ -70,6 +83,7 @@ async function ensurePlacaVarchar20() {
 
 async function runStartupMigrations() {
     await ensureGeminiColumns();
+    await ensureReglamentoColumn();
     await ensurePlacaVarchar20();
 }
 
